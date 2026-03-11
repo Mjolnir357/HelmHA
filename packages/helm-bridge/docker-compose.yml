@@ -1,0 +1,59 @@
+# Helm Bridge Docker Compose Configuration
+# 
+# Usage:
+#   1. Copy this file to docker-compose.yml
+#   2. Copy .env.example to .env and fill in your values
+#   3. Run: docker-compose up -d
+#
+# For Home Assistant add-on users, use the HA add-on instead.
+
+version: "3.8"
+
+services:
+  helm-bridge:
+    image: ghcr.io/helm-smart-home/helm-bridge:latest
+    container_name: helm-bridge
+    restart: unless-stopped
+    
+    # Use host network for easy HA discovery (optional)
+    # network_mode: host
+    
+    environment:
+      # Required: Home Assistant URL
+      # Examples:
+      #   - http://192.168.1.100:8123
+      #   - http://homeassistant.local:8123
+      - HA_URL=${HA_URL}
+      
+      # Required: Home Assistant Long-Lived Access Token
+      # Create at: http://your-ha:8123/profile -> Long-Lived Access Tokens
+      - HA_TOKEN=${HA_TOKEN}
+      
+      # Optional: Helm Cloud URL (default: official cloud)
+      - CLOUD_URL=${CLOUD_URL:-https://helm.replit.app}
+      
+      # Optional: Custom Bridge ID (auto-generated if not set)
+      - BRIDGE_ID=${BRIDGE_ID:-}
+      
+      # Optional: Log level (debug, info, warn, error)
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    
+    volumes:
+      # Persist bridge credentials between restarts
+      - helm-bridge-data:/data
+    
+    # Optional: Expose local API port
+    ports:
+      - "8099:8099"
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8099/health').then(r => {if(!r.ok) throw new Error(); return r.json();}).then(d => process.exit(d.status === 'ok' ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  helm-bridge-data:
+    name: helm-bridge-data
